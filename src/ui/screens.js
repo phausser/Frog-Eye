@@ -1,3 +1,5 @@
+import { FROG_ICON } from './frogIcon.js';
+
 export function createScreens() {
   const elStart   = document.getElementById('screen-start');
   const elOver    = document.getElementById('screen-gameover');
@@ -7,6 +9,7 @@ export function createScreens() {
 
   const elFlash   = document.getElementById('flash');
   const elToast   = document.getElementById('toast');
+  elStart.querySelector('.screen-title').insertAdjacentHTML('afterbegin', FROG_ICON);
 
   let lvUpTimer = 0;
   let toastTimer = 0;
