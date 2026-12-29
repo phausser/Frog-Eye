@@ -1,12 +1,11 @@
-// Top-down frog silhouette used as life icon.
-const FROG_ICON = `<svg viewBox="0 0 26 22" aria-hidden="true">
-  <g fill="#7fd14a" stroke="#2c5a14" stroke-width="1.2" stroke-linejoin="round">
-    <path d="M6 15 L1.5 20 M20 15 L24.5 20 M6.5 8 L2 4 M19.5 8 L24 4" stroke-width="2.4" stroke-linecap="round"/>
-    <ellipse cx="13" cy="13" rx="7.5" ry="7"/>
-    <circle cx="9" cy="6.5" r="3.2"/><circle cx="17" cy="6.5" r="3.2"/>
-  </g>
-  <circle cx="9" cy="6.2" r="1.4" fill="#111"/><circle cx="17" cy="6.2" r="1.4" fill="#111"/>
-</svg>`;
+// Sitting frog, front view, white — life icon.
+const FROG_ICON = `<svg viewBox="0 0 32 28" aria-hidden="true"><g fill="#fff">
+  <path fill-rule="evenodd" d="M10.5 1.5a5 5 0 1 1 0 10a5 5 0 1 1 0-10zm0 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4z
+    M21.5 1.5a5 5 0 1 1 0 10a5 5 0 1 1 0-10zm0 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4z"/>
+  <path d="M9 8h14c1.5 3 2 7 0.5 11.5L21 23h-10l-2.5-3.5C7 15 7.5 11 9 8z"/>
+  <path d="M8.5 15c-3 2.5-5 5.5-7 9.5h8.5l1.5-2.5z M23.5 15c3 2.5 5 5.5 7 9.5h-8.5l-1.5-2.5z"/>
+  <path d="M12 20l-1.5 5h3l1-4z M20 20l1.5 5h-3l-1-4z"/>
+</g></svg>`;
 
 export function createHUD() {
   const elLives = document.getElementById('hud-lives');

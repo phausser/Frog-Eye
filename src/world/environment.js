@@ -39,12 +39,18 @@ function bladeGeometry() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(idx);
-  geo.computeVertexNormals();
+  // Normals tilted up: blades shade like the lawn they form, without black backsides.
+  const n = [];
+  for (let i = 0; i < pos.length / 3; i++) n.push(0, 0.8, 0.6);
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
   return geo;
 }
 
 function bladeMaterial() {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.75 });
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, envMapIntensity: 0.4,
+    emissive: 0x050b02, // light shining through thin blades
+  });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = windUniform;
     shader.vertexShader = 'uniform float uWind;\n' + shader.vertexShader.replace(
@@ -94,16 +100,47 @@ function buildGrassBlades(group) {
   ]);
   const mesh = new THREE.InstancedMesh(bladeGeometry(), bladeMaterial(), blades.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-  const up = new THREE.Vector3(0, 1, 0);
+  const e = new THREE.Euler();
   blades.forEach((b, i) => {
-    q.setFromAxisAngle(up, Math.random() * Math.PI * 2);
-    m.compose(new THREE.Vector3(b.x, 0, b.z), q, new THREE.Vector3(1, b.h, 1));
+    q.setFromEuler(e.set(rnd(-0.25, 0.25), Math.random() * Math.PI * 2, rnd(-0.25, 0.25)));
+    m.compose(new THREE.Vector3(b.x, 0, b.z), q, new THREE.Vector3(rnd(0.7, 1.6), b.h, 1));
     mesh.setMatrixAt(i, m);
-    mesh.setColorAt(i, c.setHSL(0.22 + Math.random() * 0.06, 0.45, 0.42 + Math.random() * 0.2));
+    mesh.setColorAt(i, bladeColour(c));
   });
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   group.add(mesh);
+  return blades;
+}
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// Mostly fresh green, some yellowish, a few dry straw blades.
+function bladeColour(c) {
+  const r = Math.random();
+  if (r < 0.08) return c.setHSL(rnd(0.1, 0.14), 0.4, rnd(0.32, 0.45));
+  if (r < 0.3)  return c.setHSL(rnd(0.17, 0.21), 0.5, rnd(0.28, 0.4));
+  return c.setHSL(rnd(0.22, 0.29), rnd(0.45, 0.65), rnd(0.22, 0.38));
+}
+
+// Daisies and dandelions: a stem plus a flat flower head, both instanced.
+function buildFlowers(group, blades) {
+  const spots = blades.filter(() => Math.random() < 0.025);
+  const stemGeo = new THREE.CylinderGeometry(0.004, 0.006, 1, 4);
+  stemGeo.translate(0, 0.5, 0);
+  const headGeo = new THREE.SphereGeometry(0.032, 10, 6);
+  headGeo.scale(1, 0.45, 1); // flat dome: reads as a flower from frog height too
+  const stems = new THREE.InstancedMesh(stemGeo, new THREE.MeshStandardMaterial({ color: 0x4f7a26 }), spots.length);
+  const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.6 }), spots.length);
+  const m = new THREE.Matrix4(), c = new THREE.Color();
+  spots.forEach((s, i) => {
+    const h = s.h * rnd(1.0, 1.6) + 0.04;
+    stems.setMatrixAt(i, m.makeScale(1, h, 1).setPosition(s.x, 0, s.z));
+    heads.setMatrixAt(i, m.makeTranslation(s.x, h, s.z));
+    heads.setColorAt(i, Math.random() < 0.55 ? c.set(0xf6f3ea) : c.set(0xf2c21b));
+  });
+  heads.receiveShadow = stems.receiveShadow = true;
+  group.add(stems, heads);
 }
 
 function terrainStrip(group, mat, zNear, zFar) {
@@ -133,7 +170,7 @@ export function buildGrass(scene) {
   const group = new THREE.Group();
   group.name = 'terrain';
   buildTerrain(group);
-  buildGrassBlades(group);
+  buildFlowers(group, buildGrassBlades(group));
   setLayer(group, LAYER_STATIC);
   scene.add(group);
 }

@@ -135,9 +135,11 @@ Output-Quad: ACES-Tone-Mapping + sRGB → Bildschirm
 - PBR: `MeshStandardMaterial` / `MeshPhysicalMaterial` (Autolack mit Clearcoat, Glas, spiegelndes Wasser)
 - Prozedurale Canvas-Texturen: Asphalt, Erde, Rinde, Beton
 - Himmel: Three.js `Sky` mit Wolken, daraus Umgebungslicht; Sonne mit weichen Schatten
-- Instanziertes Gras mit Wind-Shader; Bäume, Büsche, Schilf außerhalb des Spielfelds
-- Fahrzeuge: RoundedBox-Karosserie, Scheiben, Scheinwerfer/Rücklichter, drehende Räder
-- Plattformen: Baumstamm mit Rinde, Schildkröten-Trio mit Panzer, Krokodil
+- Instanziertes Gras mit Wind-Shader, Farbvariation, trockene Halme, Gänseblümchen/Löwenzahn
+- Bäume: verzweigter Stamm + Krone aus Blatt-Karten (Alpha-Test), drei Arten (Laubbaum, Pappel, Birke) plus Büsche, als InstancedMesh
+- Fahrzeuge: extrudierte Seitenprofile mit Radkästen, verglaste Kabine, Speichenfelgen, Spiegel, Grill, Kennzeichen; Limousine, Kompakter, SUV, Koffer-Lkw mit Rippen und Tank
+- Plattformen: Baumstamm mit Moos und Jahresringen, Schildkröten mit Schildmuster, prozedural geformtes Krokodil mit Schuppen, Rückenhöckern, Zähnen und Schlitzpupillen
+- Wasser: Spiegelung, bei flachem Blickwinkel auf den Himmel über dem Horizont begrenzt
 - Ziel: Seerosenblätter mit Blüten; besetzte Slots zeigen einen sitzenden Frosch
 - Welt seitlich weit über das Spielfeld hinaus (Wrap bei ±42), damit im Panorama nichts aufploppt
 
@@ -170,3 +172,4 @@ Output-Quad: ACES-Tone-Mapping + sRGB → Bildschirm
 | 9 | HUD & Screens ✓ | Timer, Punkte, Leben, Game Over |
 | 10 | Polish ✓ | Fahrzeuge/Plattformen detailliert, Sound, Touch |
 | 11 | Realismus + Gameplay ✓ | Panorama-Froschauge, Detektor-Kanäle, PBR-Welt, Fliegen + Zunge, Poppins, Frosch-Leben |
+| 12 | Detail-Realismus ✓ | Fahrzeugprofile, Blatt-Karten-Bäume, Krokodil/Schildkröten/Stämme, Gras + Blumen |

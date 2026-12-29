@@ -76,3 +76,109 @@ export function concreteTexture(repeatX, repeatY) {
 function rand(amp) {
   return (Math.random() - 0.5) * 2 * amp;
 }
+
+function plainTexture(canvas) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// Cluster of leaves on transparent background — used on foliage cards.
+export function leafTexture(hues = [95, 110, 80]) {
+  const [c, ctx] = makeCanvas(128);
+  for (let i = 0; i < 70; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 50;
+    ctx.save();
+    ctx.translate(64 + Math.cos(a) * r, 64 + Math.sin(a) * r);
+    ctx.rotate(Math.random() * Math.PI * 2);
+    const h = hues[i % hues.length], l = 22 + Math.random() * 22;
+    ctx.fillStyle = `hsl(${h}, ${40 + Math.random() * 25}%, ${l}%)`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 4 + Math.random() * 3, 9 + Math.random() * 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `hsla(${h}, 30%, ${l - 10}%, 0.8)`;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, 8); ctx.stroke();
+    ctx.restore();
+  }
+  return plainTexture(c);
+}
+
+export function birchBarkTexture() {
+  const [c, ctx] = makeCanvas(128);
+  ctx.fillStyle = '#e4e0d6';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 40; i++) {
+    ctx.fillStyle = Math.random() < 0.7 ? '#2b2824' : '#8f8a80';
+    ctx.fillRect(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 22, 1 + Math.random() * 3);
+  }
+  return toTexture(c, 1, 2);
+}
+
+// Wood end grain: concentric growth rings.
+export function treeRingTexture() {
+  const [c, ctx] = makeCanvas(128);
+  ctx.fillStyle = '#b8925e';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let r = 4; r < 62; r += 3 + Math.random() * 3) {
+    ctx.strokeStyle = `rgba(110, 72, 36, ${0.35 + Math.random() * 0.4})`;
+    ctx.lineWidth = 1 + Math.random() * 1.5;
+    ctx.beginPath(); ctx.arc(64 + rand(1.5), 64 + rand(1.5), r, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.strokeStyle = '#4a3420';
+  ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.arc(64, 64, 61, 0, Math.PI * 2); ctx.stroke();
+  return plainTexture(c);
+}
+
+// Crocodile hide: rows of rectangular scales, u = along body, v = around.
+export function scaleTexture() {
+  const [c, ctx] = makeCanvas(256);
+  ctx.fillStyle = '#1f2614';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 10) {
+    const off = (y / 10) % 2 ? 6 : 0;
+    for (let x = -12; x < 256; x += 12) {
+      const l = 18 + Math.random() * 12;
+      ctx.fillStyle = `hsl(${70 + Math.random() * 15}, 28%, ${l}%)`;
+      ctx.beginPath();
+      ctx.roundRect(x + off + 1, y + 1, 10, 8, 3);
+      ctx.fill();
+    }
+  }
+  return toTexture(c, 6, 1);
+}
+
+function hexPath(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI / 6 + i * Math.PI / 3;
+    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  ctx.closePath();
+}
+
+// Turtle carapace seen from above (planar-mapped onto the dome).
+export function shellTexture() {
+  const [c, ctx] = makeCanvas(256);
+  ctx.fillStyle = '#3b3418';
+  ctx.fillRect(0, 0, 256, 256);
+  const cells = [[128, 128], [128, 70], [128, 186], [78, 98], [178, 98], [78, 158], [178, 158]];
+  for (const [x, y] of cells) {
+    hexPath(ctx, x, y, 34);
+    ctx.fillStyle = `hsl(${40 + Math.random() * 10}, 40%, ${24 + Math.random() * 8}%)`;
+    ctx.fill();
+    ctx.strokeStyle = '#d8c06a';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    hexPath(ctx, x, y, 16);
+    ctx.strokeStyle = 'rgba(200,170,80,0.35)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#c8a850';
+  ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.arc(128, 128, 122, 0, Math.PI * 2); ctx.stroke();
+  return plainTexture(c);
+}

@@ -22,11 +22,11 @@ Frogger-Klon, gespielt aus der First-Person-Perspektive eines Frosches mit biolo
 | `src/vision/motionMask.js` | Layer 1/2 + Detektor-Registry (Masken-Materialien pro Entity) |
 | `src/vision/threat.js` | Looming (Time-to-Contact) → Detektor-G-Kanal |
 | `src/world/environment.js` | Terrain (mit Fluss-Lücke) + instanziertes Gras mit Wind |
-| `src/world/scenery.js` | Bäume, Büsche, Schilf außerhalb des Spielfelds |
+| `src/world/scenery.js` | Bäume (Stamm + Blatt-Karten, InstancedMesh), Büsche, Schilf außerhalb des Spielfelds |
 | `src/world/road.js` | Straße (160 breit) + Verkehr, Wrap bei ±42 |
 | `src/world/river.js` | Spiegelndes Wasser (Reihen 7–13) + Plattformen |
-| `src/world/vehicle.js` | Auto/Lkw aus RoundedBox, Lack/Glas/Licht, drehende Räder |
-| `src/world/platform.js` | Baumstamm, Schildkröten-Trio (Sink-Zyklus), Krokodil |
+| `src/world/vehicle.js` | Auto (3 Modelle) / Lkw aus extrudierten Seitenprofilen; Länge + Hitbox in `userData` |
+| `src/world/platform.js` | Baumstamm (Moos, Jahresringe), Schildkröten-Trio (Sink-Zyklus), prozedurales Krokodil |
 | `src/world/goal.js` | 5 Seerosen-Slots, sitzender Frosch bei Treffer |
 | `src/world/flies.js` | Fliegen (Beute), Fang-Reichweite |
 | `src/ui/hud.js`, `screens.js`, `minimap.js` | HUD, Start/Game-Over/Level-Up, Toast + Todes-Flash |
@@ -62,6 +62,7 @@ Taste **V** vergleicht mit Menschenaugen, **B** zeigt die rohen Detektor-Kanäle
 - **Milestone 8 ✓**: Motion Mask — Layer 1/2, statische Welt gedämpft (seit M11 via Detektor-Cubemap)
 - **Milestone 9 ✓**: HUD (Score/Leben/Level/Timer), Minimap, Game-End-Logic
 - **Milestone 10 ✓**: Detaillierte Fahrzeuge/Plattformen
+- **Milestone 12 ✓**: Detail-Realismus (Fahrzeugprofile, Blatt-Karten-Bäume, Krokodil, Gras + Blumen), weiße Frosch-Icons im HUD
 - **Milestone 11 ✓**: Realismus + Gameplay — Panorama-Froschauge, Detektor-Kanäle, PBR-Welt mit Himmel/Gras/Bäumen/Spiegelwasser, Fliegen + Zunge (+25 Punkte, +5 s), absolute Hüpf-Steuerung, Punkte nur für neue Bestreihe
 
 ## Wichtige Spielfeld-Zahlen (aus `constants.js`)

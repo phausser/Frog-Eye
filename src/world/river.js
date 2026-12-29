@@ -22,24 +22,34 @@ function buildSurface(group) {
   geo.rotateX(-Math.PI / 2);
   waterPositions = geo.attributes.position;
   const mat = new THREE.MeshPhysicalMaterial({
-    color: 0x1f3530, roughness: 0.1, metalness: 0, envMapIntensity: 1.6,
+    color: 0x1f3530, roughness: 0.1, metalness: 0, envMapIntensity: 0.85,
     clearcoat: 1, clearcoatRoughness: 0.05,
   });
+  mat.onBeforeCompile = keepReflectionsAboveHorizon;
   waterMesh = new THREE.Mesh(geo, mat);
   waterMesh.position.set(0, WATER_Y, WATER_CZ);
   waterMesh.receiveShadow = true;
   group.add(waterMesh);
 }
 
+// Grazing-angle reflections sample the sky's dark below-horizon half (there is
+// no real ground in the environment map) — clamp them to just above the horizon.
+function keepReflectionsAboveHorizon(shader) {
+  const line = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );';
+  const chunk = THREE.ShaderChunk.envmap_physical_pars_fragment
+    .replace(line, `${line}\n\t\t\treflectVec = normalize( vec3( reflectVec.x, max( reflectVec.y, 0.12 ), reflectVec.z ) );`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>', chunk);
+}
+
+// Wet, muddy shore sloping from the meadow into the water.
 function buildBanks(group) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x4a3c26, roughness: 1 });
-  const geo = new THREE.BoxGeometry(WATER_W, 0.16, 0.45);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x3a3120, roughness: 0.55 });
   const near = rowToZ(ROWS.RIVER_START) + CELL_SIZE / 2;
   const far  = rowToZ(ROWS.GOAL) - CELL_SIZE / 2;
-  [[near, -0.05], [far, 0.05]].forEach(([z, dz]) => {
-    const bank = new THREE.Mesh(geo, mat);
-    bank.position.set(0, -0.06, z + dz);
-    bank.rotation.x = dz > 0 ? 0.5 : -0.5;
+  [[near, -1], [far, 1]].forEach(([z, dir]) => {
+    const bank = new THREE.Mesh(new THREE.PlaneGeometry(WATER_W, 0.7), mat);
+    bank.rotation.x = -Math.PI / 2 + dir * 0.35;
+    bank.position.set(0, -0.12, z + dir * 0.32);
     bank.receiveShadow = true;
     group.add(bank);
   });
@@ -89,7 +99,7 @@ export function updatePlatforms(platforms, delta, time) {
     if (p.x >  WRAP_X) p.x -= WRAP_X * 2;
     if (p.x < -WRAP_X) p.x += WRAP_X * 2;
     p.mesh.position.x = p.x;
-    p.mesh.position.y = p.type === 'turtle' ? p.mesh.position.y : WATER_Y + 0.05;
+    if (p.type !== 'turtle') p.mesh.position.y = WATER_Y + (p.type === 'croc' ? 0.1 : 0.05);
     updatePlatform(p, delta, time);
   }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CELL_SIZE, ROWS, VEHICLE_SPEED_BASE, ROW_CONFIG } from '../utils/constants.js';
 import { rowToZ } from './grid.js';
-import { createVehicleMesh, VEHICLE_HIT_HW, VEHICLE_LEN, randomPaint } from './vehicle.js';
+import { createVehicleMesh, randomPaint } from './vehicle.js';
 import { setLayer, registerDetector, LAYER_STATIC, LAYER_MOVING } from '../vision/motionMask.js';
 import { asphaltTexture, concreteTexture } from '../utils/textures.js';
 import { WORLD_HALF_W } from './environment.js';
@@ -90,7 +90,7 @@ function spawnVehicle(scene, type, row, x, conf) {
   setLayer(mesh, LAYER_MOVING);
   registerDetector(mesh);
   scene.add(mesh);
-  return { type, row, x, z, dir: conf.dir, speed, baseSpeed: speed, halfW: VEHICLE_HIT_HW[type], len: VEHICLE_LEN[type], mesh };
+  return { type, row, x, z, dir: conf.dir, speed, baseSpeed: speed, halfW: mesh.userData.hitHalfW, len: mesh.userData.len, mesh };
 }
 
 export function spawnTraffic(scene) {
