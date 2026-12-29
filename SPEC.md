@@ -89,6 +89,7 @@ Von der Startzone (Gras unten) über die Straße, durch den Fluss, zu den Ziel-S
 ### Kamera-Verhalten (First-Person)
 - Augenpunkt 0,15 Einheiten über der Standfläche (auf Stämmen/Schildkröten höher)
 - Sprung: Bogen, kurzer Lande-Dip
+- Atmung (nur vertikal, dezent): Kehlpumpen ~2 Hz (±0,002), alle ~4 s ein Lungenatemzug (+0,01); nach schnellen Hüpfern beschleunigt; aus während Sprung und auf dem Fluss
 - Blickrichtung fix nach vorn (Richtung Ziel); dank Panorama ist Drehen unnötig
 - Frosch-Körper nicht sichtbar, nur die Zunge
 

@@ -233,4 +233,4 @@ screens.showStart(startGame);
 animate();
 
 // Dev-only handle for debugging in the browser console.
-if (import.meta.env.DEV) window.__frogEye = { frog, vehicles, platforms, flies, setInvulnerable: (v) => { invulnerable = v; } };
+if (import.meta.env.DEV) window.__frogEye = { frog, eye: frogEye.eye, vehicles, platforms, flies, setInvulnerable: (v) => { invulnerable = v; } };
