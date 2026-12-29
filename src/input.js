@@ -1,25 +1,33 @@
-// W / ↑  — jump forward (in facing direction)
-// A / ←  — turn left
-// D / →  — turn right
-// S / ↓  — no function
-// Touch  — swipe up/left/right
+// W / ↑  — hop forward        S / ↓  — hop back
+// A / ←  — hop left           D / →  — hop right
+// Space  — tongue             V      — toggle frog / human eyes
+// Touch  — swipe to hop, tap to shoot the tongue
 
-export function setupInput({ onJump, onTurnLeft, onTurnRight }) {
+const DIRS = {
+  up:    { dRow:  1, dCol:  0 },
+  down:  { dRow: -1, dCol:  0 },
+  left:  { dRow:  0, dCol: -1 },
+  right: { dRow:  0, dCol:  1 },
+};
+
+const KEYS = {
+  w: 'up', arrowup: 'up', s: 'down', arrowdown: 'down',
+  a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right',
+};
+
+export function setupInput({ onHop, onTongue, onToggleVision, onDebug }) {
   window.addEventListener('keydown', (e) => {
-    switch (e.key) {
-      case 'w': case 'W': case 'ArrowUp':
-        e.preventDefault(); onJump(); break;
-      case 'a': case 'A': case 'ArrowLeft':
-        e.preventDefault(); onTurnLeft(); break;
-      case 'd': case 'D': case 'ArrowRight':
-        e.preventDefault(); onTurnRight(); break;
-      case 's': case 'S': case 'ArrowDown':
-        e.preventDefault(); break;
-    }
+    const key = e.key.toLowerCase();
+    if (KEYS[key]) { e.preventDefault(); if (!e.repeat) onHop(DIRS[KEYS[key]]); return; }
+    if (key === ' ') { e.preventDefault(); if (!e.repeat) onTongue(); return; }
+    if (key === 'v') onToggleVision();
+    if (key === 'b') onDebug?.();
   });
+  setupTouch(onHop, onTongue);
+}
 
+function setupTouch(onHop, onTongue) {
   let touchX = 0, touchY = 0;
-
   window.addEventListener('touchstart', (e) => {
     touchX = e.touches[0].clientX;
     touchY = e.touches[0].clientY;
@@ -28,12 +36,9 @@ export function setupInput({ onJump, onTurnLeft, onTurnRight }) {
   window.addEventListener('touchend', (e) => {
     const dx = e.changedTouches[0].clientX - touchX;
     const dy = e.changedTouches[0].clientY - touchY;
-    if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
     e.preventDefault();
-    if (Math.abs(dy) > Math.abs(dx)) {
-      if (dy < 0) onJump();
-    } else {
-      dx < 0 ? onTurnLeft() : onTurnRight();
-    }
+    if (Math.abs(dx) < 18 && Math.abs(dy) < 18) { onTongue(); return; }
+    if (Math.abs(dy) > Math.abs(dx)) onHop(dy < 0 ? DIRS.up : DIRS.down);
+    else onHop(dx < 0 ? DIRS.left : DIRS.right);
   }, { passive: false });
 }

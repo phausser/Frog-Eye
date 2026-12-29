@@ -5,7 +5,19 @@ export function createScreens() {
   const elLevelUp = document.getElementById('screen-levelup');
   const elLvNum   = document.getElementById('lu-level');
 
+  const elFlash   = document.getElementById('flash');
+  const elToast   = document.getElementById('toast');
+
   let lvUpTimer = 0;
+  let toastTimer = 0;
+
+  const DEATH_TEXT = { car: 'PLATT!', water: 'PLATSCH!', croc: 'SCHNAPP!', time: 'ZEIT UM!' };
+
+  function toast(text, cls = '') {
+    elToast.textContent = text;
+    elToast.className = `show ${cls}`;
+    toastTimer = 1.1;
+  }
 
   function attachAnyKey(cb) {
     let fired = false;
@@ -43,7 +55,15 @@ export function createScreens() {
       elLevelUp.classList.remove('hidden');
       lvUpTimer = 2.2;
     },
+    toast,
+    flashDeath(cause) {
+      elFlash.className = '';
+      void elFlash.offsetWidth; // restart the CSS animation
+      elFlash.className = cause === 'water' ? 'water' : 'hit';
+      toast(DEATH_TEXT[cause] ?? 'AUTSCH!', 'death');
+    },
     tick(delta) {
+      if (toastTimer > 0 && (toastTimer -= delta) <= 0) elToast.className = '';
       if (lvUpTimer <= 0) return;
       lvUpTimer -= delta;
       if (lvUpTimer <= 0) elLevelUp.classList.add('hidden');

@@ -4,46 +4,49 @@
 
 **Frogger — aus den Augen des Frosches.**
 
-Der Spieler sieht die Welt durch Froschaugen: ein verzerrtes 320°-Panorama, in dem nur bewegte Objekte scharf wahrgenommen werden. Das klassische Frogger-Gameplay (Straße überqueren, Fluss überqueren, Ziel erreichen) bleibt erhalten — aber die First-Person-Perspektive und die biologisch korrekte Frosch-Optik machen jede Runde zu einem neuen Erlebnis.
+Der Spieler sieht die Welt durch Froschaugen: ein nahtloses ~300°-Panorama, scharf nur am Horizont, in dem Bewegung, nahende Gefahr und Beute hervortreten. Das klassische Frogger-Gameplay (Straße überqueren, Fluss überqueren, Ziel erreichen) bleibt erhalten — aber die First-Person-Perspektive und die biologisch korrekte Frosch-Optik machen jede Runde zu einem neuen Erlebnis.
 
 ---
 
 ## Frosch-Sehsystem → Spielmechanik
 
-### 1. Gesichtsfeld: ~320° panoramisch
-Froschaugen sitzen seitlich-oben am Kopf. Optische Achse zeigt ~**75° seitlich** von der Vorwärtsrichtung. Jedes Auge deckt ~**170° horizontal** ab. Binokularer Überlapp direkt vorne: **~20°**. Die Schnauze verursacht einen ~20° toten Winkel. Gesamtfeld: ~320°.
+Wissenschaftliche Grundlagen mit Quellen: siehe [README.md](README.md#wie-ein-frosch-sieht--und-was-davon-im-spiel-steckt).
 
-**Im Spiel — aktuell (ohne Fisheye-Shader):**
-Zwei Perspektivkameras, je `EYE_OFFSET=75°`, `EYE_FOV=140°` → ~135° horizontales FOV pro Auge → **~270° Gesamtabdeckung**, ~15° Nasen-Toter-Winkel (durch Nasenstreifen verdeckt). Autos von links und rechts klar sichtbar.
+### 1. Gesichtsfeld: nahtloses Panorama
+Froschaugen sitzen seitlich oben; jedes Auge sieht das eigene 180°-Halbfeld plus ~60° auf die Gegenseite (Leopardfrosch). Ergebnis: fast Rundumsicht mit breitem binokularem Feld vorne, kleiner toter Winkel hinten. Das Gehirn sieht **ein** Bild, nicht zwei.
 
-**Im Spiel — Milestone 7 (Fisheye-Shader):**
-GLSL Barrel-Distortion bildet die 135° Perspektive auf 170° ab → **~320°** mit biologisch korrektem 20° binokularen Vorderfeld.
+**Im Spiel:** Eine Cubemap-Aufnahme am Froschauge, projiziert auf ±150° Azimut. Die Mitte ist vergrößert (linearer Anteil 40 %), die Peripherie kubisch gestaucht. Der Horizont liegt knapp über der Bildmitte. Die schwarzen Ränder links und rechts sind der tote Winkel.
 
-### 2. Bewegungsdetektion: Nur bewegte Objekte sind sichtbar
-Das Frosch-Retina enthält spezialisierte „Bug Detector"-Neuronen. **Statische Objekte werden kaum wahrgenommen** — ein Frosch ignoriert tote Fliegen.
+### 2. Schärfe: keine Fovea, horizontaler Streifen
+Amphibien haben keine Fovea, die Sehschärfe ist gering. Bei Kröten gibt es einen horizontalen *Visual Streak*.
 
-**Im Spiel:**
-- Statische Objekte (Straße, Boden, Bäume): fast unsichtbar, nur als schwaches Schatten-Polygon
-- Bewegte Objekte (Autos, Lkws, Baumstämme, Schildkröten): klar sichtbar
-- **Unteres Sehfeld** = Boden/Wasseroberfläche → Baumstämme und Plattformen
-- **Oberes Sehfeld** = Schatten von oben → kein Predator in Frogger, aber Lichtstimmung
-- Autos leuchten als helle, schnelle Bewegungsstreifen auf — je schneller, desto intensiver
+**Im Spiel:** Mip-LOD der Cubemap abhängig vom Blickwinkel: am Horizont scharf, oben und unten unscharf, hinten unscharf, im binokularen Feld (±30°) etwas schärfer.
 
-### 3. Farbwahrnehmung: Dichromat + Dämmerungssehen
-Frösche haben zwei Zapfentypen (blau-sensitiv, grün-sensitiv). Rot wird kaum wahrgenommen. Nachts: monochrom, aber hochkontrastreich.
+### 3. Netzhaut-Detektoren (Lettvin 1959)
+Zellklassen für stehende Kontrastkanten, kleine bewegte konvexe Objekte („Bug Detector“), bewegte Kanten und Verdunkelung durch nahende große Objekte.
 
-**Im Spiel:**
-- Post-Processing-Shader: Farbpalette auf Blau-Grün reduziert; Rote Autos → dunkelgrau/schwarz
-- Autos sind durch Form und Bewegung erkennbar, nicht durch Farbe — erhöht Spannung
-- Optional: Tag-/Dämmerungs-Modus als Level-Variante (nachts alles grünlich, aber kontrastreicher)
+**Im Spiel:** Jede bewegte Entity schreibt in eine Detektor-Cubemap:
+| Kanal | Bedeutung | Darstellung |
+|-------|-----------|-------------|
+| R | Bewegung | bewegte Objekte scharf, kontrastreicher |
+| G | Looming (Time-to-Contact < 2,2 s, eigene Reihe voll, Nachbarreihe abgeschwächt) | dunkler, pulsierender orangefarbener Rand |
+| B | Beute (Fliegen) | grünliches Leuchten |
 
-### 4. Auflösung: Low-Poly = narrativ motiviert
-Froschaugen sind grobkörnig. Der Low-Poly-Stil ist kein ästhetischer Kompromiss — es ist buchstäblich, wie der Frosch die Welt sieht.
+Die statische Welt bleibt sichtbar (Kontrastkanten-Detektoren), aber flau und entsättigt. Die Detektoren sind zugleich die wichtigste Spielhilfe: Orange heißt „jetzt nicht springen“.
 
-### 5. Binokulares Fenster: Sprungziel-Aiming
-Nur im ~20°-Überlappbereich direkt vorne hat der Frosch Tiefenwahrnehmung.
+### 4. Farbe
+Frösche haben rot- und blauempfindliche Zapfen (der Blau-Kanal ist empfindlicher) und zwei Stäbchentypen, mit denen sie selbst fast im Dunkeln Farben unterscheiden.
 
-**Im Spiel:** Das Sprungziel (nächste freie Kachel, Baumstamm) muss im zentralen Bereich sein. Ein subtiler Fokus-Indikator zeigt an, worauf der Frosch zielt.
+**Im Spiel:** Simulation mit lang- und kurzwelligen Zapfen (Machado-2009-Matrix, zu 75 % beigemischt), Blau ×1,15. Rot bleibt sichtbar.
+
+### 5. Zeitliche Auflösung
+Niedrigere Flimmerfusion als beim Menschen → 32 % Nachleuchten des Vorframes, abgeschaltet während eines Sprungs.
+
+### 6. Landemarker
+In 15 cm Augenhöhe sieht man den Boden so flach, dass Feldgrenzen kaum zu erkennen sind. Echte Frösche schätzen die Sprungdistanz im binokularen Feld; der Spieler bekommt Ringe über den vier Nachbarfeldern. Vorne hell, sonst blass. Farbe nach aktuellem Zustand: weiß = Boden, grün = trägt (Stamm, Schildkröte, freie Seerose), blau = Wasser.
+
+### 7. Vergleichsmodus
+Taste **V**: gleiche Cubemap, normale 84°-Perspektive, keine Froschfilter.
 
 ---
 
@@ -68,7 +71,9 @@ Von der Startzone (Gras unten) über die Straße, durch den Fluss, zu den Ziel-S
 | Rückwärts springen | S / Pfeil-Unten |
 | Links springen | A / Pfeil-Links |
 | Rechts springen | D / Pfeil-Rechts |
-| Kamera drehen (optional) | Maus-Drag / Touch |
+| Zunge (Fliege fangen) | Leertaste / Tippen |
+| Frosch-/Menschenaugen | V |
+| Detektor-Debug | B |
 
 ### Hindernisse & Plattformen
 | Objekt | Zone | Verhalten |
@@ -77,19 +82,21 @@ Von der Startzone (Gras unten) über die Straße, durch den Fluss, zu den Ziel-S
 | Lkw | Straße | breiter, langsamer |
 | Baumstamm | Fluss | trägt den Frosch, bewegt sich |
 | Schildkröte | Fluss | taucht periodisch unter → Frosch ertrinkt |
-| Krokodil-Kopf | Fluss | sieht aus wie Stamm, tötet |
+| Krokodil | Fluss | tötet bei Berührung, Looming-Warnung |
+| Fliege | überall | Beute: +25 Punkte, +5 s |
 | Seerose (Ziel) | Oben | Ziel-Slot, muss leer sein |
 
 ### Kamera-Verhalten (First-Person)
-- Die Kamera sitzt auf Augenhöhe des Frosches (~10 cm über dem Boden)
-- Beim Sprung: leichte vertikale Bogenanimation der Kamera
-- Blickrichtung: immer in Sprungrichtung (dreht sich bei Links/Rechts-Sprung)
-- Frosch-Körper: NICHT sichtbar (First Person) — nur evtl. Zungenanimation
+- Augenpunkt 0,15 Einheiten über der Standfläche (auf Stämmen/Schildkröten höher)
+- Sprung: Bogen, kurzer Lande-Dip
+- Blickrichtung fix nach vorn (Richtung Ziel); dank Panorama ist Drehen unnötig
+- Frosch-Körper nicht sichtbar, nur die Zunge
 
 ### Scoring
-- Pro Vorwärts-Sprung: +10 Punkte
-- Ziel-Slot erreicht: +50 Punkte + Zeit-Bonus
-- Alle 5 Slots: Level-Up, alles schneller
+- Pro neu erreichter Reihe: +10 Punkte (Hin-und-her-Hüpfen zählt nicht)
+- Fliege gefangen: +25 Punkte, +5 s
+- Ziel-Slot erreicht: +50 Punkte + 2 × Restsekunden
+- Alle 5 Slots: Level-Up, alles 20 % schneller
 - Zeitlimit pro Leben: 60 Sekunden (Countdown oben)
 
 ### Leben
@@ -97,69 +104,42 @@ Von der Startzone (Gras unten) über die Straße, durch den Fluss, zu den Ziel-S
 - Überfahren (Straße)
 - Im Fluss ertrunken (kein Stamm / Schildkröte taucht)
 - Zeit abgelaufen
-- Vom Bildschirmrand gefallen
+- Vom Stamm aus dem Spielfeld getragen
+- Vom Krokodil erwischt
 
 ---
 
 ## Technische Architektur
 
 ### Stack
-- **Three.js** — 3D Rendering, Low-Poly Szene
+- **Three.js** — 3D Rendering, PBR-Materialien, Sky-Addon, PMREM-Umgebungslicht
 - **Vanilla JavaScript (ES Modules)** — kein Framework
-- **Vite** — Dev-Server + Build
-- **ESLint** — `eslint.config.js`
+- **Vite** — Dev-Server + Build; **Vitest** — Tests; **ESLint** — `eslint.config.js`
+- **Poppins** (`@fontsource/poppins`, lokal) — Logo, Texte, Score
 
 ### Dateistruktur
+Siehe Modultabelle in [AGENTS.md](AGENTS.md).
+
+### Vision-Rendering-Pipeline
 ```
-src/
-  main.js              — Einstiegspunkt, Game-Loop
-  scene.js             — Three.js Scene, Renderer, Lichter, Resize
-  frog/
-    frog.js            — Frosch-Entity, Position, Sprung-Physik
-    frogCamera.js      — First-Person-Kamera, Sprungbogen-Animation
-  vision/
-    frogEyePass.js     — Fisheye-Distortion + Farbshift Post-Processing
-    motionMask.js      — Bewegungs-Sichtbarkeit (statisch = ausgeblendet)
-  world/
-    grid.js            — Spielfeld-Raster, Reihen-Konfiguration
-    road.js            — Straßen-Reihen, Auto-Spawning
-    river.js           — Fluss-Reihen, Stamm/Schildkröten-Spawning
-    vehicle.js         — Auto/Lkw Entity
-    platform.js        — Baumstamm/Schildkröte Entity
-    goal.js            — Ziel-Slots, Gewinn-Check
-  ui/
-    hud.js             — Punkte, Leben, Timer (HTML-Overlay)
-    screens.js         — Start, Game Over, Level-Up Screens
-  utils/
-    pool.js            — Object Pooling für Fahrzeuge/Plattformen
-    collision.js       — Grid-basierte Kollisionsprüfung
-    constants.js       — Spielfeld-Dimensionen, Geschwindigkeiten, Farben
-index.html
-eslint.config.js
-vite.config.js
+Szene → HDR-Cubemap 512² am Froschauge (Shadow-Map 1× pro Frame)
+Bewegte Entities → Detektor-Cubemap 256² (Masken-Materialien, Layer 2)
+  ↓
+Composite-Shader → HalfFloat-Target (Ping-Pong mit Vorframe)
+  Panorama-Projektion · Schärfe-LOD · Farbsimulation · Detektoren · Nachleuchten
+  ↓
+Output-Quad: ACES-Tone-Mapping + sRGB → Bildschirm
 ```
 
-### Vision-Rendering Pipeline
-```
-Szene rendern → Off-Screen FBO
-  ↓
-Fisheye-Shader (barrel distortion, linkes + rechtes Auge)
-  ↓
-Farbshift-Shader (Rot-Kanal unterdrücken, Grün/Blau boosten)
-  ↓
-Motion-Fade (statische Objekte auf ~15% Opacity)
-  ↓
-Composite auf Screen
-```
-
-### Low-Poly Art Style
-- Geometrien: flache `BufferGeometry`, keine Subdivisions, manuelle Vertices
-- Materialien: `MeshPhongMaterial` mit `flatShading: true` — keine Texturen
-- Farben: knappe Palette (Grün, Blau, Grau, Dunkelgrün)
-- Schatten: harte Schatten, `PCFSoftShadowMap` ausgeschaltet
-- Fahrzeuge: Body + Kabine + Zylinder-Räder mit Rim + Auspuffrohr (Lkw) — keine Scheinwerfer
-- Plattformen: Log als Zylinder mit Holzenden + Knubbel; Schildkröte mit Panzer/Flossen/Augen; Krokodil mit Körpersegmenten/Rückenplatten/Augen
-- Wasser: animierte Plane (40×40), 3 überlagerte Wellenfrequenzen, Spekularmaterial
+### Art Style: realistisch, ohne Bilddateien
+- PBR: `MeshStandardMaterial` / `MeshPhysicalMaterial` (Autolack mit Clearcoat, Glas, spiegelndes Wasser)
+- Prozedurale Canvas-Texturen: Asphalt, Erde, Rinde, Beton
+- Himmel: Three.js `Sky` mit Wolken, daraus Umgebungslicht; Sonne mit weichen Schatten
+- Instanziertes Gras mit Wind-Shader; Bäume, Büsche, Schilf außerhalb des Spielfelds
+- Fahrzeuge: RoundedBox-Karosserie, Scheiben, Scheinwerfer/Rücklichter, drehende Räder
+- Plattformen: Baumstamm mit Rinde, Schildkröten-Trio mit Panzer, Krokodil
+- Ziel: Seerosenblätter mit Blüten; besetzte Slots zeigen einen sitzenden Frosch
+- Welt seitlich weit über das Spielfeld hinaus (Wrap bei ±42), damit im Panorama nichts aufploppt
 
 ---
 
@@ -185,7 +165,8 @@ Composite auf Screen
 | 4 | Verkehr | Autos + Lkws fahren, Kollision = Tod |
 | 5 | Fluss | Stämme + Schildkröten, Frosch mitreißen, Ertrinken |
 | 6 | Ziel | Ziel-Slots, Gewinn-Check, Level-Up |
-| 7 | Vision ✓ | Fisheye-Shader + Farbshift aktiv |
-| 8 | Motion Mask ✓ | Statische Objekte ausblenden, Bewegung betonen |
+| 7 | Vision ✓ | Fisheye-Shader + Farbshift (in M11 durch Panorama ersetzt) |
+| 8 | Motion Mask ✓ | Statische Objekte dämpfen (in M11 zu Detektor-Kanälen erweitert) |
 | 9 | HUD & Screens ✓ | Timer, Punkte, Leben, Game Over |
-| 10 | Polish | Fahrzeuge/Plattformen detailliert, Wasser verbessert ✓ — Sound + Mobile offen |
+| 10 | Polish ✓ | Fahrzeuge/Plattformen detailliert, Sound, Touch |
+| 11 | Realismus + Gameplay ✓ | Panorama-Froschauge, Detektor-Kanäle, PBR-Welt, Fliegen + Zunge, Poppins, Frosch-Leben |

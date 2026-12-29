@@ -1,210 +1,113 @@
 import * as THREE from 'three';
 import { CELL_SIZE } from '../utils/constants.js';
 import { rowToZ } from './grid.js';
+import { barkTexture } from '../utils/textures.js';
 
-const FLAT = { flatShading: true };
+// Platforms are built along local X (their direction of travel).
 
 const DEF = {
-  log: {
-    len: 2.5 * CELL_SIZE, h: 0.35, d: 1.4,
-    color: 0xb8743a, lethal: false,
-  },
-  turtle: {
-    len: 1.5 * CELL_SIZE, h: 0.26, d: 1.1,
-    color: 0x55aa77, lethal: false,
-  },
-  croc: {
-    len: 2.0 * CELL_SIZE, h: 0.32, d: 1.3,
-    color: 0x5a9a2a, lethal: true,
-  },
+  log:    { len: 2.5 * CELL_SIZE, lethal: false },
+  turtle: { len: 1.5 * CELL_SIZE, lethal: false },
+  croc:   { len: 2.0 * CELL_SIZE, lethal: true  },
 };
 
 export const PLATFORM_HALF_LEN = Object.fromEntries(
   Object.entries(DEF).map(([k, v]) => [k, v.len / 2])
 );
 
-const SINK_PHASES     = ['surface', 'sinking', 'underwater', 'rising'];
-const SINK_DURATIONS  = [3.0, 1.5, 2.0, 1.5];
-const SINK_DEPTH      = -0.4;
+const SINK_PHASES    = ['surface', 'sinking', 'underwater', 'rising'];
+const SINK_DURATIONS = [3.0, 1.5, 2.0, 1.5];
+const SINK_DEPTH     = -0.45;
+const LOG_R          = 0.32;
 
-// ── Mesh factories ────────────────────────────────────────────────────────────
+const barkMat   = new THREE.MeshStandardMaterial({ map: barkTexture(4, 1), roughness: 0.95 });
+const woodMat   = new THREE.MeshStandardMaterial({ color: 0x6e5236, roughness: 0.9 });
+const shellMat  = new THREE.MeshStandardMaterial({ color: 0x4a4a2a, roughness: 0.45 });
+const scuteMat  = new THREE.MeshStandardMaterial({ color: 0x6b5f2e, roughness: 0.5, flatShading: true });
+const skinMat   = new THREE.MeshStandardMaterial({ color: 0x5d6b3a, roughness: 0.7 });
+const crocMat   = new THREE.MeshStandardMaterial({ color: 0x3e4a26, roughness: 0.6, flatShading: true });
+const bellyMat  = new THREE.MeshStandardMaterial({ color: 0x8c8a5a, roughness: 0.7 });
+const eyeMat    = new THREE.MeshStandardMaterial({ color: 0xc9b23a, roughness: 0.2, emissive: 0x2a2000 });
+
+function shadowed(mesh) {
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
 
 function logMesh(def) {
   const group = new THREE.Group();
-
-  // Main log cylinder lying along X axis
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(def.h / 2, def.h / 2 + 0.04, def.len, 10),
-    new THREE.MeshPhongMaterial({ color: def.color, ...FLAT })
-  );
-  body.rotation.z = Math.PI / 2;
-  body.position.y = def.h / 2;
-  body.castShadow = true;
-  group.add(body);
-
-  // End caps (darker rings to show wood grain)
-  const capMat = new THREE.MeshPhongMaterial({ color: 0x8b5e2a, ...FLAT });
-  const capGeo = new THREE.CylinderGeometry(def.h / 2 - 0.02, def.h / 2 - 0.02, 0.06, 10);
-  for (const side of [1, -1]) {
-    const cap = new THREE.Mesh(capGeo, capMat);
-    cap.rotation.z = Math.PI / 2;
-    cap.position.set(side * (def.len / 2 - 0.01), def.h / 2, 0);
-    group.add(cap);
+  const geo = new THREE.CylinderGeometry(LOG_R, LOG_R * 1.08, def.len, 14, 6);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const wob = 1 + Math.sin(p.getY(i) * 2.3) * 0.04 + (Math.random() - 0.5) * 0.03;
+    p.setX(i, p.getX(i) * wob);
+    p.setZ(i, p.getZ(i) * wob);
   }
-
-  // A knot bump on top
-  const knot = new THREE.Mesh(
-    new THREE.SphereGeometry(0.12, 5, 4),
-    new THREE.MeshPhongMaterial({ color: 0x9b6030, ...FLAT })
-  );
-  knot.position.set(def.len * 0.15, def.h, 0.1);
-  group.add(knot);
-
+  geo.computeVertexNormals();
+  geo.rotateZ(Math.PI / 2);
+  group.add(shadowed(new THREE.Mesh(geo, [barkMat, woodMat, woodMat])));
+  const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 0.6, 6), barkMat);
+  branch.position.set(def.len * 0.2, LOG_R * 0.9, 0.12);
+  branch.rotation.set(0.6, 0, -0.9);
+  group.add(shadowed(branch));
   return group;
+}
+
+function oneTurtle(x) {
+  const g = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), shellMat);
+  shell.scale.set(1, 0.42, 1.15);
+  g.add(shadowed(shell));
+  const scutes = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 1), scuteMat);
+  scutes.scale.set(1, 0.42, 1.2);
+  scutes.position.y = 0.06;
+  g.add(scutes);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), skinMat);
+  head.scale.set(1.5, 0.9, 0.9);
+  head.position.set(0.55, 0.06, 0);
+  g.add(shadowed(head));
+  for (const [fx, fz] of [[0.3, 0.42], [0.3, -0.42], [-0.32, 0.38], [-0.32, -0.38]]) {
+    const flip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), skinMat);
+    flip.scale.set(1.5, 0.3, 0.8);
+    flip.position.set(fx, 0, fz);
+    g.add(flip);
+  }
+  g.position.set(x, 0.02, 0);
+  return g;
 }
 
 function turtleMesh(def) {
   const group = new THREE.Group();
-
-  // Body underside (flat ellipse)
-  const belly = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.50, 0.50, 0.08, 8),
-    new THREE.MeshPhongMaterial({ color: 0x3a7755, ...FLAT })
-  );
-  belly.position.y = 0.04;
-  group.add(belly);
-
-  // Domed shell (half-sphere)
-  const shell = new THREE.Mesh(
-    new THREE.SphereGeometry(0.50, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshPhongMaterial({ color: def.color, ...FLAT })
-  );
-  shell.position.y = 0.08;
-  shell.castShadow = true;
-  group.add(shell);
-
-  // Shell ridge lines (raised center strip)
-  const ridge = new THREE.Mesh(
-    new THREE.BoxGeometry(0.10, 0.08, 0.78),
-    new THREE.MeshPhongMaterial({ color: 0x44995e, ...FLAT })
-  );
-  ridge.position.set(0, 0.40, 0);
-  group.add(ridge);
-
-  // Head with neck
-  const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.09, 0.11, 0.22, 6),
-    new THREE.MeshPhongMaterial({ color: 0x3a7755, ...FLAT })
-  );
-  neck.position.set(0, 0.18, 0.54);
-  neck.rotation.x = Math.PI / 8;
-  group.add(neck);
-
-  const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, 0.18, 0.22),
-    new THREE.MeshPhongMaterial({ color: 0x3a7755, ...FLAT })
-  );
-  head.position.set(0, 0.22, 0.68);
-  group.add(head);
-
-  // Eyes on head
-  const eyeMat = new THREE.MeshPhongMaterial({ color: 0x111100, ...FLAT });
-  for (const ox of [-0.07, 0.07]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 4, 3), eyeMat);
-    eye.position.set(ox, 0.31, 0.74);
-    group.add(eye);
-  }
-
-  // Four flippers
-  const flipMat = new THREE.MeshPhongMaterial({ color: 0x3a7755, ...FLAT });
-  const flipGeo = new THREE.BoxGeometry(0.28, 0.06, 0.18);
-  const flipPositions = [
-    { x:  0.54, z:  0.25, ry:  0.3 },
-    { x: -0.54, z:  0.25, ry: -0.3 },
-    { x:  0.50, z: -0.30, ry: -0.3 },
-    { x: -0.50, z: -0.30, ry:  0.3 },
-  ];
-  for (const fp of flipPositions) {
-    const flip = new THREE.Mesh(flipGeo, flipMat);
-    flip.position.set(fp.x, 0.06, fp.z);
-    flip.rotation.y = fp.ry;
-    group.add(flip);
-  }
-
+  const n = 3, step = def.len / n;
+  for (let i = 0; i < n; i++) group.add(oneTurtle(-def.len / 2 + step * (i + 0.5)));
   return group;
 }
 
 function crocMesh(def) {
   const group = new THREE.Group();
-  const bodyColor = def.color;
-  const darkColor = 0x4a7a1e;
-  const eyeColor  = 0xddcc00;
-
-  // Main body
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(def.len * 0.65, def.h, def.d),
-    new THREE.MeshPhongMaterial({ color: bodyColor, ...FLAT })
-  );
-  body.position.set(-def.len * 0.08, def.h / 2, 0);
-  body.castShadow = true;
-  group.add(body);
-
-  // Tail (tapers toward back)
-  const tail = new THREE.Mesh(
-    new THREE.BoxGeometry(def.len * 0.30, def.h * 0.55, def.d * 0.65),
-    new THREE.MeshPhongMaterial({ color: bodyColor, ...FLAT })
-  );
-  tail.position.set(-def.len * 0.38, def.h * 0.28, 0);
-  group.add(tail);
-
-  // Snout (lower and forward from body front)
-  const snout = new THREE.Mesh(
-    new THREE.BoxGeometry(def.len * 0.26, def.h * 0.55, def.d * 0.55),
-    new THREE.MeshPhongMaterial({ color: bodyColor, ...FLAT })
-  );
-  snout.position.set(def.len * 0.33, def.h * 0.28, 0);
-  group.add(snout);
-
-  // Jaw (lower jaw, slightly lighter)
-  const jaw = new THREE.Mesh(
-    new THREE.BoxGeometry(def.len * 0.26, def.h * 0.15, def.d * 0.45),
-    new THREE.MeshPhongMaterial({ color: 0x6aaf35, ...FLAT })
-  );
-  jaw.position.set(def.len * 0.33, def.h * 0.06, 0);
+  const L = def.len;
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, L * 0.45, 4, 12), crocMat);
+  body.rotation.z = Math.PI / 2;
+  body.scale.set(0.75, 1, 1.25);
+  body.position.set(-L * 0.05, 0.02, 0);
+  group.add(shadowed(body));
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24, L * 0.4, 8), crocMat);
+  tail.rotation.z = Math.PI / 2;
+  tail.position.set(-L * 0.46, 0.0, 0);
+  tail.scale.set(1, 1, 0.5);
+  group.add(shadowed(tail));
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(L * 0.24, 0.14, 0.34), crocMat);
+  snout.position.set(L * 0.36, 0.02, 0);
+  group.add(shadowed(snout));
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(L * 0.22, 0.06, 0.3), bellyMat);
+  jaw.position.set(L * 0.36, -0.07, 0);
   group.add(jaw);
-
-  // Back ridges / spines
-  const ridgeMat = new THREE.MeshPhongMaterial({ color: darkColor, ...FLAT });
-  const ridgeGeo = new THREE.BoxGeometry(0.12, def.h * 0.45, 0.12);
-  const ridgeXs = [-0.3, -0.1, 0.1, 0.3].map(t => t * def.len * 0.5);
-  for (const rx of ridgeXs) {
-    if (rx > def.len * 0.2) continue; // no ridges on snout
-    const ridge = new THREE.Mesh(ridgeGeo, ridgeMat);
-    ridge.position.set(rx, def.h + def.h * 0.22, 0);
-    group.add(ridge);
+  for (const z of [0.13, -0.13]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), eyeMat);
+    eye.position.set(L * 0.24, 0.16, z);
+    group.add(eye);
   }
-
-  // Eyes on top of snout, slightly raised
-  const eyeMat = new THREE.MeshPhongMaterial({ color: eyeColor, ...FLAT });
-  const pupilMat = new THREE.MeshPhongMaterial({ color: 0x111100, ...FLAT });
-  for (const oz of [-def.d * 0.22, def.d * 0.22]) {
-    const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.085, 6, 5), eyeMat);
-    eyeball.position.set(def.len * 0.28, def.h + 0.05, oz);
-    group.add(eyeball);
-
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.04, 4, 3), pupilMat);
-    pupil.position.set(def.len * 0.30, def.h + 0.10, oz);
-    group.add(pupil);
-  }
-
-  // Nostrils
-  const nostrilMat = new THREE.MeshPhongMaterial({ color: 0x2a5a10, ...FLAT });
-  for (const oz of [-0.12, 0.12]) {
-    const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.035, 4, 3), nostrilMat);
-    nostril.position.set(def.len * 0.44, def.h * 0.58, oz);
-    group.add(nostril);
-  }
-
   return group;
 }
 
@@ -217,10 +120,10 @@ export function createPlatformMesh(type) {
 
 // ── Entity builder ────────────────────────────────────────────────────────────
 
-export function buildPlatform(type, row, startX, dir, speed, scene, pool) {
-  const mesh = pool ? pool.acquire() : createPlatformMesh(type);
+export function buildPlatform(type, row, startX, dir, speed, scene) {
+  const mesh = createPlatformMesh(type);
   mesh.position.set(startX, 0, rowToZ(row));
-  if (type === 'croc') mesh.rotation.y = dir === 1 ? 0 : Math.PI;
+  if (type !== 'log') mesh.rotation.y = dir === 1 ? 0 : Math.PI;
   scene.add(mesh);
 
   const phaseIdx = type === 'turtle' ? Math.abs(Math.round(startX)) % 4 : 0;
@@ -241,7 +144,11 @@ export function buildPlatform(type, row, startX, dir, speed, scene, pool) {
 
 // ── Per-frame update ──────────────────────────────────────────────────────────
 
-export function updatePlatform(platform, delta) {
+export function updatePlatform(platform, delta, time = 0) {
+  if (platform.type === 'log') {
+    platform.mesh.rotation.x = Math.sin(time * 1.3 + platform.x * 0.3) * 0.04;
+    return;
+  }
   if (platform.type !== 'turtle') return;
   platform.sinkTimer -= delta;
   if (platform.sinkTimer <= 0) {

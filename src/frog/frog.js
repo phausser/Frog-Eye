@@ -1,5 +1,5 @@
 import { GRID_COLS, ROWS, JUMP_DURATION, JUMP_HEIGHT, CELL_SIZE } from '../utils/constants.js';
-import { colToX, rowToZ } from '../world/grid.js';
+import { colToX, rowToZ, isRiver } from '../world/grid.js';
 import { lerp, arc, clamp } from '../utils/math.js';
 
 const START_COL   = Math.floor(GRID_COLS / 2); // col 6 = center
@@ -32,9 +32,14 @@ export function rotateFrog(frog, dir) {
   frog.facingAngle = Math.atan2(frog.facingDir.dCol, frog.facingDir.dRow);
 }
 
-export function tryJump(frog) {
+// Standing height per row: on a log or turtle the frog sits above the water.
+const RIVER_SURFACE = 0.26;
+export const surfaceHeight = (row) => (isRiver(row) ? RIVER_SURFACE : 0);
+
+// dir defaults to the facing direction; pass { dRow, dCol } to hop sideways/back.
+export function tryJump(frog, dir = frog.facingDir) {
   if (frog.state !== 'idle') return false;
-  const { dRow, dCol } = frog.facingDir;
+  const { dRow, dCol } = dir;
   const toRow    = frog.row + dRow;
   const toWorldX = frog.worldX + dCol * CELL_SIZE;
 
@@ -48,7 +53,6 @@ export function tryJump(frog) {
   // keep col in sync for tests / HUD
   frog.col        = Math.round(toWorldX / CELL_SIZE) + START_COL;
 
-  frog.facingAngle  = Math.atan2(dCol, dRow);
   frog.state        = 'jumping';
   frog.jumpProgress = 0;
   return true;
@@ -73,12 +77,12 @@ export function carryFrog(frog, dx) {
 
 export function getFrogPos(frog) {
   if (frog.state === 'idle') {
-    return { x: frog.worldX, y: 0, z: rowToZ(frog.row) };
+    return { x: frog.worldX, y: surfaceHeight(frog.row), z: rowToZ(frog.row) };
   }
   const t = frog.jumpProgress;
   return {
     x: lerp(frog.fromWorldX, frog.toWorldX, t),
-    y: arc(t) * JUMP_HEIGHT,
+    y: lerp(surfaceHeight(frog.fromRow), surfaceHeight(frog.toRow), t) + arc(t) * JUMP_HEIGHT,
     z: lerp(rowToZ(frog.fromRow), rowToZ(frog.toRow), t),
   };
 }

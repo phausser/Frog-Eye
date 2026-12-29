@@ -1,47 +1,46 @@
 import * as THREE from 'three';
-import { CELL_SIZE, GRID_COLS, ROWS, COLORS, PLATFORM_SPEED_BASE, ROW_CONFIG } from '../utils/constants.js';
+import { CELL_SIZE, ROWS, PLATFORM_SPEED_BASE, ROW_CONFIG } from '../utils/constants.js';
 import { rowToZ } from './grid.js';
-import { createPool } from '../utils/pool.js';
-import { createPlatformMesh, buildPlatform, updatePlatform } from './platform.js';
-import { setLayer, LAYER_STATIC, LAYER_MOVING } from '../vision/motionMask.js';
+import { buildPlatform, updatePlatform } from './platform.js';
+import { setLayer, registerDetector, LAYER_STATIC, LAYER_MOVING } from '../vision/motionMask.js';
+import { WORLD_HALF_W } from './environment.js';
+import { WRAP_X } from './road.js';
 
-const W = GRID_COLS * CELL_SIZE;
-const RIVER_ROWS  = ROWS.RIVER_END - ROWS.RIVER_START + 1;
-const RIVER_DEPTH = RIVER_ROWS * CELL_SIZE;
-const RIVER_CENTER_Z = rowToZ(ROWS.RIVER_START) - (RIVER_DEPTH / 2 - CELL_SIZE / 2);
+export const WATER_Y = -0.08;
+
+// Water spans the river rows and the goal row (lily pads float on it).
+const WATER_ROWS  = ROWS.GOAL - ROWS.RIVER_START + 1;
+const WATER_DEPTH = WATER_ROWS * CELL_SIZE;
+const WATER_CZ    = rowToZ(ROWS.RIVER_START) - (WATER_DEPTH / 2 - CELL_SIZE / 2);
+const WATER_W     = WORLD_HALF_W * 2;
 
 let waterPositions = null;
 let waterMesh      = null;
 
 function buildSurface(group) {
-  // Higher segment count for smoother waves
-  const geo = new THREE.PlaneGeometry(W, RIVER_DEPTH, 40, 40);
+  const geo = new THREE.PlaneGeometry(WATER_W, WATER_DEPTH, 160, 28);
   geo.rotateX(-Math.PI / 2);
   waterPositions = geo.attributes.position;
-
-  const mat = new THREE.MeshPhongMaterial({
-    color:       COLORS.RIVER,
-    flatShading: true,
-    shininess:   120,
-    specular:    new THREE.Color(0xaaddff),
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0x1f3530, roughness: 0.1, metalness: 0, envMapIntensity: 1.6,
+    clearcoat: 1, clearcoatRoughness: 0.05,
   });
-
   waterMesh = new THREE.Mesh(geo, mat);
-  waterMesh.position.set(0, 0, RIVER_CENTER_Z);
+  waterMesh.position.set(0, WATER_Y, WATER_CZ);
   waterMesh.receiveShadow = true;
   group.add(waterMesh);
 }
 
 function buildBanks(group) {
-  const bankGeo = new THREE.BoxGeometry(W, 0.15, 0.3);
-  const bankMat = new THREE.MeshPhongMaterial({ color: COLORS.GRASS, flatShading: true });
-  const topZ    = rowToZ(ROWS.RIVER_START) - CELL_SIZE / 2;
-  const botZ    = rowToZ(ROWS.RIVER_END)   + CELL_SIZE / 2;
-
-  [topZ, botZ].forEach((z) => {
-    const bank = new THREE.Mesh(bankGeo, bankMat);
-    bank.position.set(0, 0.075, z);
-    bank.castShadow = true;
+  const mat = new THREE.MeshStandardMaterial({ color: 0x4a3c26, roughness: 1 });
+  const geo = new THREE.BoxGeometry(WATER_W, 0.16, 0.45);
+  const near = rowToZ(ROWS.RIVER_START) + CELL_SIZE / 2;
+  const far  = rowToZ(ROWS.GOAL) - CELL_SIZE / 2;
+  [[near, -0.05], [far, 0.05]].forEach(([z, dz]) => {
+    const bank = new THREE.Mesh(geo, mat);
+    bank.position.set(0, -0.06, z + dz);
+    bank.rotation.x = dz > 0 ? 0.5 : -0.5;
+    bank.receiveShadow = true;
     group.add(bank);
   });
 }
@@ -57,47 +56,41 @@ export function buildRiver(scene) {
 
 // ── Platforms ─────────────────────────────────────────────────────────────────
 
-// [type, initial x] per river row
-const RIVER_SPAWN = {
-  7:  [['log',    -9], ['log',    2]],
-  8:  [['turtle', -7], ['turtle', 1], ['log',  8]],
-  9:  [['log',   -10], ['croc',  -1], ['log',  7]],
-  10: [['log',    -8], ['log',    4]],
-  11: [['turtle', -9], ['log',   0], ['turtle', 9]],
-  12: [['log',    -7], ['log',   4]],
-};
-
-const WRAP_X = (GRID_COLS / 2 + 3) * CELL_SIZE; // ≈ 19 units
-
-const pools = {
-  log:    createPool(() => createPlatformMesh('log')),
-  turtle: createPool(() => createPlatformMesh('turtle')),
-  croc:   createPool(() => createPlatformMesh('croc')),
+const RIVER_LANES = {
+  7:  { pattern: ['log'],                    count: 7 },
+  8:  { pattern: ['turtle', 'turtle', 'log'], count: 8 },
+  9:  { pattern: ['log', 'croc', 'log'],      count: 6 },
+  10: { pattern: ['log'],                    count: 6 },
+  11: { pattern: ['turtle', 'log'],          count: 8 },
+  12: { pattern: ['log', 'log', 'turtle'],   count: 7 },
 };
 
 export function spawnPlatforms(scene) {
   const platforms = [];
-  for (const [rowStr, specs] of Object.entries(RIVER_SPAWN)) {
-    const row   = Number(rowStr);
-    const conf  = ROW_CONFIG[row];
+  for (const [rowStr, lane] of Object.entries(RIVER_LANES)) {
+    const row = Number(rowStr), conf = ROW_CONFIG[row];
     const speed = conf.speed * PLATFORM_SPEED_BASE;
-    for (const [type, startX] of specs) {
-      const p = buildPlatform(type, row, startX, conf.dir, speed, scene, pools[type]);
+    const gap = (WRAP_X * 2) / lane.count;
+    for (let i = 0; i < lane.count; i++) {
+      const type = lane.pattern[i % lane.pattern.length];
+      const p = buildPlatform(type, row, -WRAP_X + i * gap, conf.dir, speed, scene);
       p.baseSpeed = speed;
       setLayer(p.mesh, LAYER_MOVING);
+      registerDetector(p.mesh);
       platforms.push(p);
     }
   }
   return platforms;
 }
 
-export function updatePlatforms(platforms, delta) {
+export function updatePlatforms(platforms, delta, time) {
   for (const p of platforms) {
     p.x += p.dir * p.speed * delta;
     if (p.x >  WRAP_X) p.x -= WRAP_X * 2;
     if (p.x < -WRAP_X) p.x += WRAP_X * 2;
     p.mesh.position.x = p.x;
-    updatePlatform(p, delta);
+    p.mesh.position.y = p.type === 'turtle' ? p.mesh.position.y : WATER_Y + 0.05;
+    updatePlatform(p, delta, time);
   }
 }
 
@@ -109,13 +102,11 @@ export function updateRiver(time) {
   for (let i = 0; i < count; i++) {
     const x = waterPositions.getX(i);
     const z = waterPositions.getZ(i);
-    // Three overlapping wave frequencies for a natural look
-    const y = Math.sin(x * 0.55 + time * 1.3)  * 0.055
-            + Math.cos(z * 0.40 + time * 0.9)  * 0.040
-            + Math.sin(x * 0.20 - z * 0.15 + time * 0.6) * 0.025;
+    const y = Math.sin(x * 1.1 + time * 1.7) * 0.012
+            + Math.cos(z * 1.6 - x * 0.4 + time * 1.2) * 0.01
+            + Math.sin(x * 0.25 - z * 0.3 + time * 0.6) * 0.015;
     waterPositions.setY(i, y);
   }
   waterPositions.needsUpdate = true;
-  // Recompute normals so flat-shading catches the wave peaks correctly
   waterMesh.geometry.computeVertexNormals();
 }

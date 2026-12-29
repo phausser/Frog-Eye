@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { LAYER_MOVING } from '../vision/motionMask.js';
 
 const POOL_SIZE = 24;
 const LIFETIME  = 0.38;
@@ -10,9 +9,8 @@ export function createDustSystem(scene) {
   const particles = Array.from({ length: POOL_SIZE }, () => {
     const m = new THREE.Mesh(
       new THREE.SphereGeometry(0.055, 4, 3),
-      new THREE.MeshBasicMaterial({ color: 0xddcc88 })
+      new THREE.MeshStandardMaterial({ color: 0x8a7a55, roughness: 1 })
     );
-    m.layers.set(LAYER_MOVING);
     m.visible = false;
     scene.add(m);
     return { mesh: m, life: 0, vx: 0, vz: 0 };
